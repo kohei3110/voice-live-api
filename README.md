@@ -23,11 +23,71 @@ pip install -r requirements.txt
 `.env` ファイルをプロジェクトルートに作成し、以下の環境変数を設定してください。
 
 ```env
-AZURE_VOICE_LIVE_ENDPOINT=<Voice Live API のエンドポイント>
-AZURE_VOICE_LIVE_KEY=<API キー（キー認証の場合）>
+AZURE_VOICELIVE_ENDPOINT=<Voice Live API のエンドポイント>
 PROJECT_ENDPOINT=<Azure AI Foundry プロジェクトエンドポイント>
 AGENT_NAME=<エージェント名（Agents 連携時）>
+MODEL_DEPLOYMENT_NAME=gpt-realtime
 ```
+
+API キーが無効化されているサブスクリプションでは、Azure CLI でサインインしたうえで `--use-token-credential` を付けて実行してください。
+
+```powershell
+az login
+python voice-live-quickstart.py --use-token-credential
+```
+
+## Azure リソースのデプロイ
+
+`infra/` ディレクトリの Bicep テンプレートで、このサンプルに必要な Azure リソースをデプロイできます。
+
+デプロイされる主なリソース:
+
+| リソース | 用途 |
+|---|---|
+| Azure AI Services | Voice Live API エンドポイント、`gpt-realtime` モデルデプロイ |
+| Azure AI Hub | Foundry プロジェクトの Hub |
+| Azure AI Project | `PROJECT_ENDPOINT` として使用 |
+| Storage Account | AI Hub のバックエンド |
+| Key Vault | AI Hub のシークレット管理 |
+
+PowerShell では行継続にバッククォート `` ` `` を使います。
+
+```powershell
+az login
+
+az group create `
+  -n voicelivedemo `
+  -l eastus2
+
+$principalId = az ad signed-in-user show --query id -o tsv
+
+az deployment group create `
+  -g voicelivedemo `
+  -f infra/main.bicep `
+  -p infra/main.bicepparam `
+  -p openAiUserPrincipalId=$principalId
+```
+
+デプロイ後、出力値を確認します。
+
+```powershell
+az deployment group show `
+  -g voicelivedemo `
+  -n main `
+  --query properties.outputs `
+  -o yaml
+```
+
+出力された値を `.env` に設定します。
+
+```env
+AZURE_VOICELIVE_ENDPOINT=<voiceLiveEndpoint の value>
+PROJECT_ENDPOINT=<projectEndpoint の value>
+AGENT_NAME=<agentName の value>
+MODEL_DEPLOYMENT_NAME=<modelDeploymentName の value>
+```
+
+この Bicep テンプレートは `disableLocalAuth=true` を前提にしたキーレス構成です。API キーは出力されません。ローカル実行時は Azure CLI でサインインし、`--use-token-credential` を付けて実行してください。
 
 ## サンプル一覧
 
